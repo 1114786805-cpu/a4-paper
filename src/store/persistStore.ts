@@ -1,6 +1,6 @@
 /**
  * 持久化存储
- * 词书库、学习进度、错词记录全部存 localStorage + 后端文件同步备份
+ * 词书库、学习进度、错词记录全部存 localStorage
  */
 
 import type { Word } from '../types';
@@ -20,45 +20,21 @@ const STORAGE_KEYS = {
 const BACKEND_KEY_PROGRESS = 'progress';
 
 /* ================================================================
- *   后端同步（批量去抖）
+ *   手动同步兼容（占位，保留导出/导入时的一致性）
  * ================================================================ */
 
-let _pendingSync: Promise<void> | null = null;
-let _pendingData: BookProgressMap | null = null;
-let _lastSyncResult: { success: true } | { success: false; error: string } = { success: true };
-
-async function _flushSync() {
-  const data = _pendingData;
-  if (!data) return;
-  _pendingData = null;
-  _lastSyncResult = await safeBackupWrite(STORAGE_KEYS.BOOK_PROGRESS, BACKEND_KEY_PROGRESS, data);
-}
-
-function _scheduleSync(map: BookProgressMap) {
-  _pendingData = map;
-  if (!_pendingSync) {
-    _pendingSync = new Promise<void>(resolve => {
-      Promise.resolve().then(async () => {
-        await _flushSync();
-        _pendingSync = null;
-        resolve();
-      });
-    });
-  }
-}
-
-/** 获取最近一次 progress 同步结果 */
+/** 获取最近一次同步结果（空实现，保留给外部检查用） */
 export function getProgressSyncResult() {
-  return _lastSyncResult;
+  return { success: true } as const;
 }
 
-/** 从后端恢复 progress 数据 */
+/** 从 localStorage 恢复 progress 数据 */
 export async function restoreProgressFromBackend(): Promise<boolean> {
-  const { data, fromBackend } = await loadWithBackendFallback<BookProgressMap>(
+  const { data } = await loadWithBackendFallback<BookProgressMap>(
     STORAGE_KEYS.BOOK_PROGRESS,
     BACKEND_KEY_PROGRESS,
   );
-  return fromBackend && data !== null;
+  return data !== null;
 }
 
 /* ================================================================
@@ -102,7 +78,8 @@ function getBookProgressMap(): BookProgressMap {
 
 function saveBookProgressMap(map: BookProgressMap) {
   localStorage.setItem(STORAGE_KEYS.BOOK_PROGRESS, JSON.stringify(map));
-  _scheduleSync(map);
+  // 异步写后端（如果环境支持）
+  safeBackupWrite(STORAGE_KEYS.BOOK_PROGRESS, BACKEND_KEY_PROGRESS, map);
 }
 
 export function getBookProgress(bookId: string): BookProgressEntry {

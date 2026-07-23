@@ -17,10 +17,12 @@ import { restoreReadingFromBackend } from './data/readingStore';
 import { restoreProgressFromBackend } from './store/persistStore';
 import { restorePhrasesFromBackend, getPhraseSyncResult } from './data/phraseStore';
 import { PhraseBookPage } from './components/PhraseBookPage';
+import SyncSettingsPage from './components/SyncSettingsPage';
+import { getStoredToken, pullFromGist } from './data/gistSync';
 import SaveStatusToast from './components/SaveStatusToast';
 import './App.css';
 
-type AppView = 'home' | 'learning' | 'reading-learning' | 'page-transition' | 'scan' | 'scan-v2' | 'create-book' | 'reading' | 'phrasebook';
+type AppView = 'home' | 'learning' | 'reading-learning' | 'page-transition' | 'scan' | 'scan-v2' | 'create-book' | 'reading' | 'phrasebook' | 'sync-settings';
 
 function App() {
   const [view, setView] = useState<AppView>('home');
@@ -36,13 +38,19 @@ function App() {
   const [isDirectReview, setIsDirectReview] = useState(false);
   const [restoring, setRestoring] = useState(true); // 正在从后端恢复数据
 
-  // 启动时：从 localStorage 恢复（纯前端部署不走后端）
+  // 启动时：从 localStorage 恢复
   useEffect(() => {
     let cancelled = false;
     async function localRestore() {
-      // ★ 纯前端部署：直接读 localStorage，不走后端
-      // 但保留 restore 函数调用以防有 localStorage → 需要恢复的状态
-      // 它们内部已改为只读 localStorage
+      // 先从 Gist 拉取（如果配置了 Token）
+      const storedToken = getStoredToken();
+      if (storedToken) {
+        const syncResult = await pullFromGist(storedToken).catch(() => ({ pulled: false, pushed: false, message: '', error: undefined }));
+        if (syncResult.pulled) {
+          console.log('[Gist] 已从云端拉取最新数据');
+        }
+      }
+
       await restoreFromBackend().catch(() => {});
       await restoreProgressFromBackend().catch(() => {});
       await restoreMasteryFromBackend().catch(() => {});
@@ -135,6 +143,10 @@ function App() {
 
   const handleOpenPhraseBook = useCallback(() => {
     setView('phrasebook');
+  }, []);
+
+  const handleOpenSyncSettings = useCallback(() => {
+    setView('sync-settings');
   }, []);
 
   const handleStartLearning = useCallback((bookId: string, pageIndex: number) => {
@@ -416,6 +428,7 @@ function App() {
             onOpenReading={handleOpenReading}
             onReadingWordCount={getTotalArticleWords()}
             onOpenPhraseBook={handleOpenPhraseBook}
+            onOpenSyncSettings={handleOpenSyncSettings}
           />
         </div>
       </div>
@@ -446,6 +459,13 @@ function App() {
       <div className="app-container">
         <PhraseBookPage onBack={goHome} />
       </div>
+    );
+  }
+
+  // 同步设置
+  if (view === 'sync-settings') {
+    return (
+      <SyncSettingsPage onBack={goHome} />
     );
   }
 

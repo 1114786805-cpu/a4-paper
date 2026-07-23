@@ -16,6 +16,7 @@ import { getReviewRounds } from '../store/progressStore';
 import { deleteScannedBook, getAllScannedBooks, scannedBookToWordBook } from '../data/scannedBookStore';
 import { migrateScannedBookToReading, getTotalArticleWords } from '../data/readingStore';
 import { getPhraseCount } from '../data/phraseStore';
+import { exportAllData, importDataFromFile } from '../data/backendSync';
 import type { WordBook } from '../data/bookData';
 
 interface HomePageProps {
@@ -24,9 +25,10 @@ interface HomePageProps {
   onOpenReading?: () => void;
   onReadingWordCount?: number;
   onOpenPhraseBook?: () => void;
+  onOpenSyncSettings?: () => void;
 }
 
-export function HomePage({ onStartLearning, onCreateBook, onOpenReading, onReadingWordCount, onOpenPhraseBook }: HomePageProps) {
+export function HomePage({ onStartLearning, onCreateBook, onOpenReading, onReadingWordCount, onOpenPhraseBook, onOpenSyncSettings }: HomePageProps) {
   const [refreshKey, setRefreshKey] = useState(0);
   const [menuOpen, setMenuOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
@@ -55,6 +57,35 @@ export function HomePage({ onStartLearning, onCreateBook, onOpenReading, onReadi
   const handleDeleteScanned = useCallback((bookId: string) => {
     deleteScannedBook(bookId);
     setRefreshKey(k => k + 1);
+  }, []);
+
+  // 数据导入
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const [importMessage, setImportMessage] = useState<string | null>(null);
+
+  const handleExport = useCallback(() => {
+    exportAllData();
+  }, []);
+
+  const handleImportClick = useCallback(() => {
+    fileInputRef.current?.click();
+  }, []);
+
+  const handleImportFile = useCallback(async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const result = await importDataFromFile(file);
+    if (result.success) {
+      setImportMessage(`✅ ${result.message}`);
+    } else {
+      setImportMessage(`❌ ${result.message}`);
+    }
+    // 清空 input 以允许重复选择同一文件
+    e.target.value = '';
+    // 刷新页面展示
+    setRefreshKey(k => k + 1);
+    // 3秒后清除消息
+    setTimeout(() => setImportMessage(null), 5000);
   }, []);
 
   const handleMigrateToReading = useCallback((bookId: string) => {
@@ -136,6 +167,45 @@ export function HomePage({ onStartLearning, onCreateBook, onOpenReading, onReadi
           </button>
         </div>
       )}
+
+      {/* 数据管理 — 手动导入/导出备份 */}
+      <div className="homepage-books-section">
+        <div className="homepage-section-title">💾 数据管理</div>
+        <div className="backup-toolbar">
+          <button className="backup-btn export-btn" onClick={handleExport}>
+            📤 导出数据
+          </button>
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept=".json"
+            style={{ display: 'none' }}
+            onChange={handleImportFile}
+          />
+          <button className="backup-btn import-btn" onClick={handleImportClick}>
+            📥 导入数据
+          </button>
+          {importMessage && (
+            <span className="backup-message">{importMessage}</span>
+          )}
+        </div>
+        <p className="backup-hint">
+          在设备间同步学习进度：在旧设备上导出 → 传到新设备 → 在新设备上导入
+        </p>
+      </div>
+
+      {/* 云端同步 — 三端实时共享 */}
+      <div className="homepage-books-section">
+        <div className="homepage-section-title">☁️ 数据同步</div>
+        <div className="backup-toolbar">
+          <button className="backup-btn sync-btn" onClick={onOpenSyncSettings}>
+            ⚙️ 同步设置
+          </button>
+        </div>
+        <p className="backup-hint">
+          通过 GitHub Gist 在三台设备之间自动同步学习记录
+        </p>
+      </div>
 
       {/* 词书列表 */}
       <div className="homepage-books-section">
