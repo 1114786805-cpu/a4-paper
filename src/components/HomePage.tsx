@@ -335,7 +335,7 @@ function PageGrid({
   onStartLearning: HomePageProps['onStartLearning'];
 }) {
   const totalPages = book.totalPages;
-  const words = book.allWords();
+  const words = book.words;
 
   const pages = useMemo(() => {
     const result: {
