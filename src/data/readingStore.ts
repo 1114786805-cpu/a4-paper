@@ -3,7 +3,7 @@
  */
 
 import type { Word } from '../types';
-import { safeBackupWrite, loadWithBackendFallback } from './backendSync';
+import { safeBackupWrite, loadWithBackendFallback, autoSyncToGist } from './backendSync';
 
 const STORAGE_KEY = 'a4paper_reading_banks';
 const BACKEND_KEY = 'reading_banks';
@@ -46,6 +46,8 @@ function loadBanks(): ReadingBank[] {
 
 function saveBanks(banks: ReadingBank[]) {
   localStorage.setItem(STORAGE_KEY, JSON.stringify(banks));
+  // 自动同步到 Gist（静默）
+  autoSyncToGist();
 }
 
 export function getAllReadingBanks(): ReadingBank[] {

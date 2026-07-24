@@ -63,15 +63,17 @@ function App() {
     return () => { cancelled = true; };
   }, []);
 
-  // 根据选中的词书和页码获取单词
+  // 根据选中的词书和页码获取单词（分页：每页25词）
   const pageWords = useMemo(() => {
     if (!selectedBook) return [];
+    const { pageIndex } = selectedBook;
+    const start = pageIndex * 25;
     // 先查内置词书
     const book = getBookById(selectedBook.bookId);
-    if (book) return book.getPage(selectedBook.pageIndex);
+    if (book) return book.words.slice(start, start + 25);
     // 再查自建词书
     const scanned = getScannedBookById(selectedBook.bookId);
-    if (scanned) return scannedBookToWordBook(scanned).getPage(selectedBook.pageIndex);
+    if (scanned) return scanned.words.slice(start, start + 25);
     return [];
   }, [selectedBook]);
 

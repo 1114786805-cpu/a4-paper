@@ -3,7 +3,7 @@
  */
 
 import type { Word } from '../types';
-import { safeBackupWrite, loadWithBackendFallback } from './backendSync';
+import { safeBackupWrite, loadWithBackendFallback, autoSyncToGist } from './backendSync';
 
 const STORAGE_KEY = 'a4paper_scanned_books';
 const BACKEND_KEY = 'scanned_books';
@@ -31,6 +31,8 @@ function loadBooks(): ScannedWordBook[] {
 
 function saveBooks(books: ScannedWordBook[]) {
   localStorage.setItem(STORAGE_KEY, JSON.stringify(books));
+  // 自动同步到 Gist（静默）
+  autoSyncToGist();
 }
 
 export function getAllScannedBooks(): ScannedWordBook[] {

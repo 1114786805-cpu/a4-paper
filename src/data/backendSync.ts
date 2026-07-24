@@ -2,7 +2,10 @@
  * 后端同步适配层
  * 所有与后端的交互统一走这里，方便后续迁移
  *
- * 当前实现：纯 localStorage（Gist 同步走 gistSync.ts，此文件只处理本地）
+ * 当前实现：localStorage + 可选 Gist 自动同步
+ *
+ * 注意：不直接 import gistSync.ts（避免循环引用——gistSync 会 reexport 本文件）
+ *       改用动态 import
  */
 
 /* ================================================================
@@ -98,22 +101,36 @@ export function importDataFromFile(file: File): Promise<ImportResult> {
 }
 
 /* ================================================================
- *   后端同步（空实现）
+ *   自动 Gist 同步
  * ================================================================ */
 
-/** 后端同步（空操作） */
-async function syncToBackend(_key: string, _data: unknown): Promise<{ success: boolean }> {
-  return { success: true };
+/** 如果已连接 Gist，自动推送到云端（静默、不弹窗） */
+export async function autoSyncToGist(): Promise<void> {
+  try {
+    const { getStoredToken, pushToGist } = await import('./gistSync');
+    const token = getStoredToken();
+    if (!token) return; // 没连接 Gist，跳过
+    await pushToGist(token);
+  } catch {
+    // 静默失败，不影响用户操作
+  }
 }
 
-/** 安全写后端 */
+/** 安全写后端（改为 auto-sync，不需传参） */
 export async function safeBackupWrite<T>(
   _localKey: string,
   _backendKey: string,
-  data: T,
+  _data: T,
 ): Promise<{ success: boolean; error?: string }> {
-  const result = await syncToBackend(_backendKey, data);
-  return result;
+  try {
+    const { getStoredToken, pushToGist } = await import('./gistSync');
+    const token = getStoredToken();
+    if (!token) return { success: true };
+    await pushToGist(token);
+    return { success: true };
+  } catch (e) {
+    return { success: false, error: String(e) };
+  }
 }
 
 /** 从后端/本地回退加载 */
